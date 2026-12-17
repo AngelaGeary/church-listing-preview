@@ -52,6 +52,19 @@ exports.handler = async (event, context) => {
     };
   }
 
+  // A public website only: no bare numbers, no names inside a network
+  const host = validUrl.hostname.toLowerCase();
+  if (!host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || /(^|\.)(localhost|local|internal)$/.test(host)) {
+    return {
+      statusCode: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*'
+      },
+      body: JSON.stringify({ valid: false, error: 'That is not a public website address', checked: url })
+    };
+  }
+
   try {
     // Try to fetch the URL with a HEAD request (faster than GET)
     const controller = new AbortController();

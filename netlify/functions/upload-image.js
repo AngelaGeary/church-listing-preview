@@ -24,7 +24,8 @@ exports.handler = async (event, context) => {
   try {
     const { imageData, recordId } = JSON.parse(event.body);
     
-    if (!imageData || !recordId) {
+    // A picture chosen on the form, for one church: never an address for Cloudinary to fetch, nor another picture's name
+    if (!/^data:image\/(jpe?g|png|webp|gif|heic|heif|avif|bmp|tiff|x-[a-z0-9-]+);base64,/i.test(String(imageData || '')) || !/^rec[A-Za-z0-9]{14}$/.test(String(recordId || ''))) {
       return {
         statusCode: 400,
         body: JSON.stringify({ error: 'Missing imageData or recordId' })

@@ -1,4 +1,18 @@
 // Serverless function to update church data in Airtable
+// Only the details on the form can be changed, on one church's own record, and nothing of the record is sent back.
+const TEXT_FIELDS = { 'Address': 1000, 'Meetings': 2000, 'Contact': 300, 'Phone': 200, 'Email': 300, 'Bibles': 300, 'Hymn books': 300, 'Website': 600, 'Notes': 1000 };
+const RECORD_ID = /^rec[A-Za-z0-9]{14}$/;
+
+function allowedFields(fields) {
+  const out = {};
+  for (const [name, max] of Object.entries(TEXT_FIELDS)) {
+    if (typeof fields[name] === 'string') out[name] = fields[name].slice(0, max);
+  }
+  const image = Array.isArray(fields['Church image']) && fields['Church image'][0];
+  if (image && /^https:\/\/res\.cloudinary\.com\/[^\s]+$/.test(String(image.url || ''))) out['Church image'] = [{ url: image.url }];
+  return out;
+}
+
 exports.handler = async (event, context) => {
   // Only allow POST requests
   if (event.httpMethod !== 'POST') {
@@ -22,7 +36,7 @@ exports.handler = async (event, context) => {
   try {
     const { recordId, fields } = JSON.parse(event.body);
     
-    if (!recordId || !fields) {
+    if (!RECORD_ID.test(String(recordId || '')) || !fields || typeof fields !== 'object') {
       return {
         statusCode: 400,
         body: JSON.stringify({ error: 'Missing recordId or fields' })
@@ -30,22 +44,15 @@ exports.handler = async (event, context) => {
     }
 
     // Automatically add timestamp and checkbox when user edits
-    const updatedFields = {
-      ...fields
-    };
-    
-    // Only add these if not already in the fields being updated
-    if (!updatedFields['Edited']) {
-      // Format date for Airtable: YYYY-MM-DD
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      updatedFields['Edited'] = `${year}-${month}-${day}`;
+    const updatedFields = allowedFields(fields);
+    if (!Object.keys(updatedFields).length) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: 'Nothing to update' })
+      };
     }
-    if (!updatedFields['User has edited']) {
-      updatedFields['User has edited'] = true;
-    }
+    updatedFields['Edited'] = new Date().toISOString().slice(0, 10);
+    updatedFields['User has edited'] = true;
 
     // Update the record in Airtable
     const response = await fetch(
@@ -68,8 +75,6 @@ exports.handler = async (event, context) => {
       };
     }
 
-    const data = await response.json();
-
     return {
       statusCode: 200,
       headers: {
@@ -77,8 +82,7 @@ exports.handler = async (event, context) => {
         'Access-Control-Allow-Origin': '*'
       },
       body: JSON.stringify({
-        success: true,
-        record: data
+        success: true
       })
     };
 

@@ -13,7 +13,7 @@ exports.handler = async (event, context) => {
   // Get the record ID from query parameters
   const recordId = event.queryStringParameters?.id;
   
-  if (!recordId) {
+  if (!/^rec[A-Za-z0-9]{14}$/.test(recordId || '')) {
     return {
       statusCode: 400,
       body: JSON.stringify({ error: 'Missing record ID' })
