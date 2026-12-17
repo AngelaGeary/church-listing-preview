@@ -1094,7 +1094,10 @@
 
         function showEditMode() {
             document.getElementById('page-title').textContent = 'Edit Your Listing';
-            document.getElementById('thank-you-banner').classList.add('show');
+            // Only a church with a 2026 listing is thanked for buying one
+            if (churchData.included2026 === 'YES') {
+                document.getElementById('thank-you-banner').classList.add('show');
+            }
             document.getElementById('instructions-banner').classList.add('show');
             document.getElementById('edit-container').classList.add('show');
             
